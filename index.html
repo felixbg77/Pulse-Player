@@ -1,0 +1,705 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pulse Player | Adaptive</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #020617;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --card-bg: rgba(15, 23, 42, 0.8);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --item-hover: rgba(255, 255, 255, 0.05);
+            --cassette-body: #1e293b;
+            --hub-bg: #0f172a;
+            --hub-border: rgba(255, 255, 255, 0.3);
+        }
+
+        body.light-mode {
+            --bg-color: #f1f5f9;
+            --text-main: #0f172a;
+            --text-dim: #64748b;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --border-color: rgba(0, 0, 0, 0.08);
+            --item-hover: rgba(0, 0, 0, 0.04);
+            --cassette-body: #cbd5e1;
+            --hub-bg: #f8fafc;
+            --hub-border: rgba(0, 0, 0, 0.2);
+        }
+
+        body {
+            background: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            overflow: hidden;
+            transition: background 0.3s ease;
+        }
+
+        .player-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            width: 95%;
+            max-width: 420px;
+            max-height: 90dvh;
+            border-radius: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        @media (min-aspect-ratio: 1/1) and (min-width: 768px), (orientation: landscape) and (max-height: 500px) {
+            .player-card {
+                max-width: 850px;
+                flex-direction: row;
+                height: 450px;
+            }
+            .player-main {
+                width: 50%;
+                border-right: 1px solid var(--border-color);
+            }
+            .player-side {
+                width: 50%;
+                display: flex !important;
+            }
+        }
+
+        .cassette-container {
+            width: 110px;
+            height: 70px;
+            background: var(--cassette-body);
+            border-radius: 6px;
+            position: relative;
+            padding: 8px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3), 0 10px 20px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s ease;
+        }
+
+        .cassette-label {
+            width: 85%;
+            height: 60%;
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hub {
+            width: 24px;
+            height: 24px;
+            background: var(--hub-bg);
+            border-radius: 50%;
+            border: 3px dashed var(--hub-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        .hub::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: var(--text-dim);
+            border-radius: 50%;
+        }
+
+        .rotating .hub {
+            animation: spin 4s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        input[type="range"] {
+            height: 4px;
+            -webkit-appearance: none;
+            background: var(--border-color);
+            border-radius: 2px;
+            accent-color: #818cf8;
+            cursor: pointer;
+        }
+
+        .playlist-container {
+            flex: 1;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+        .playlist-container::-webkit-scrollbar { display: none; }
+
+        .track-item {
+            color: var(--text-dim);
+        }
+
+        .track-item.active {
+            color: #818cf8;
+            background: rgba(129, 140, 248, 0.1);
+        }
+
+        .glow-button {
+            transition: all 0.2s;
+        }
+        .glow-button:active {
+            transform: scale(0.92);
+            filter: brightness(1.2);
+        }
+        
+        .seek-btn {
+            font-size: 0.75rem;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+        .seek-btn:hover {
+            opacity: 1;
+        }
+
+        #eqOverlay, #importOverlay {
+            position: absolute;
+            inset: 0;
+            background: var(--card-bg);
+            backdrop-filter: blur(25px);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            padding: 2rem;
+            border-radius: 2rem;
+        }
+
+        .menu-btn {
+            background: var(--item-hover);
+            border: 1px solid var(--border-color);
+            padding: 0.75rem 1rem;
+            border-radius: 1rem;
+            text-align: left;
+            transition: all 0.2s;
+            font-size: 0.875rem;
+            color: var(--text-main);
+        }
+
+        .menu-btn.active {
+            background: rgba(129, 140, 248, 0.2);
+            border-color: #818cf8;
+            color: #818cf8;
+        }
+
+        .toggle-switch {
+            background: var(--item-hover);
+            padding: 4px;
+            border-radius: 99px;
+            display: flex;
+            gap: 4px;
+        }
+
+        .toggle-option {
+            padding: 4px 12px;
+            border-radius: 99px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-dim);
+        }
+
+        .toggle-option.active {
+            background: #818cf8;
+            color: white;
+        }
+
+        .text-dim { color: var(--text-dim); }
+        .text-main { color: var(--text-main); }
+        .bg-dim { background: var(--item-hover); }
+        .border-dim { border-color: var(--border-color); }
+    </style>
+</head>
+<body class="dark-mode">
+
+    <div class="player-card">
+        <!-- EQ Preset Overlay -->
+        <div id="eqOverlay">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-sm font-bold uppercase tracking-widest text-indigo-400">Equalizer</h2>
+                <button onclick="closeOverlay('eqOverlay')" class="text-slate-500 hover:text-indigo-400"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="flex flex-col gap-3">
+                <button class="menu-btn eq-preset-btn active" data-preset="flat">Flat (Default)</button>
+                <button class="menu-btn eq-preset-btn" data-preset="bass">Bass Boost</button>
+                <button class="menu-btn eq-preset-btn" data-preset="electronic">Electronic</button>
+                <button class="menu-btn eq-preset-btn" data-preset="vocal">Vocal Booster</button>
+                <button class="menu-btn eq-preset-btn" data-preset="balanced">Balanced</button>
+            </div>
+        </div>
+
+        <!-- Import Music Overlay -->
+        <div id="importOverlay">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-sm font-bold uppercase tracking-widest text-indigo-400">Import Music</h2>
+                <button onclick="closeOverlay('importOverlay')" class="text-slate-500 hover:text-indigo-400"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div class="bg-dim p-4 rounded-2xl mb-6">
+                <label class="text-[10px] text-dim uppercase block mb-2 font-bold tracking-wider">Library Behavior</label>
+                <div class="toggle-switch">
+                    <div id="modeReplace" class="toggle-option active" onclick="setImportMode('replace')">REPLACE QUEUE</div>
+                    <div id="modeAppend" class="toggle-option" onclick="setImportMode('append')">APPEND (MULTI-FOLDER)</div>
+                </div>
+                <p id="modeDesc" class="text-[10px] text-dim mt-3 leading-relaxed opacity-70">Selecting a new folder will clear your current playlist.</p>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <button id="triggerFolder" class="menu-btn flex items-center justify-between group hover:border-indigo-500/50">
+                    <span>Choose Folder</span>
+                    <i class="fas fa-folder-tree text-indigo-400 group-hover:scale-110 transition-transform"></i>
+                </button>
+                <button id="clearLibrary" class="menu-btn flex items-center justify-between text-red-500 border-red-500/10 hover:bg-red-500/10">
+                    <span>Clear All Tracks</span>
+                    <i class="fas fa-trash-can text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Player UI -->
+        <div class="player-main p-6 flex flex-col gap-6 justify-between flex-shrink-0">
+            <!-- Header -->
+            <div class="flex justify-between items-center">
+                <div class="flex gap-2">
+                    <button id="openImport" class="text-xs font-medium bg-dim hover:brightness-110 px-3 py-1.5 rounded-full border border-dim transition-all flex items-center gap-2">
+                        <i class="fas fa-plus text-indigo-400"></i>
+                        Library
+                    </button>
+                    <button id="themeToggle" class="w-8 h-8 flex items-center justify-center rounded-full bg-dim border border-dim hover:brightness-110 transition-all">
+                        <i id="themeIcon" class="fas fa-moon text-indigo-400 text-xs"></i>
+                    </button>
+                </div>
+                <button id="openEq" class="text-[10px] uppercase tracking-widest text-dim font-bold hover:text-indigo-400 transition-colors">
+                    <i class="fas fa-sliders mr-1"></i> EQ: <span id="currentEqLabel">Flat</span>
+                </button>
+            </div>
+
+            <!-- Info + Cassette -->
+            <div class="flex items-center gap-5">
+                <div id="artContainer" class="flex-shrink-0">
+                    <div class="cassette-container">
+                        <div class="cassette-label">
+                            <div class="hub"></div>
+                            <div class="hub"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="overflow-hidden">
+                    <h1 id="trackName" class="text-lg font-bold truncate leading-tight text-main">No Track</h1>
+                    <p id="trackArtist" class="text-xs text-dim truncate">Select music folder</p>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex flex-col gap-4">
+                <div class="space-y-1">
+                    <input type="range" id="progressBar" value="0" class="w-full">
+                    <div class="flex justify-between text-[10px] font-mono text-dim uppercase">
+                        <span id="currentTime">00:00</span>
+                        <span id="duration">00:00</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between px-1">
+                    <button id="shuffleBtn" class="text-dim hover:text-indigo-400 transition-colors">
+                        <i class="fas fa-random text-sm"></i>
+                    </button>
+                    
+                    <div class="flex items-center gap-4">
+                        <button id="prevBtn" class="text-dim hover:text-indigo-400 transition-colors"><i class="fas fa-backward-step text-base"></i></button>
+                        
+                        <button id="back10" class="seek-btn text-dim" title="Back 10s">
+                            <i class="fas fa-undo"></i><span class="ml-1 text-[8px]">10s</span>
+                        </button>
+
+                        <button id="playBtn" class="glow-button w-14 h-14 bg-indigo-500 rounded-full flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                            <i id="playIcon" class="fas fa-play text-white ml-1 text-lg"></i>
+                        </button>
+
+                        <button id="forward10" class="seek-btn text-dim" title="Forward 10s">
+                            <span class="mr-1 text-[8px]">10s</span><i class="fas fa-redo"></i>
+                        </button>
+
+                        <button id="nextBtn" class="text-dim hover:text-indigo-400 transition-colors"><i class="fas fa-forward-step text-base"></i></button>
+                    </div>
+
+                    <button id="repeatBtn" class="text-dim hover:text-indigo-400 transition-colors">
+                        <i class="fas fa-redo text-sm"></i>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3 bg-dim p-2 rounded-xl border border-dim">
+                    <i class="fas fa-volume-low text-dim text-xs"></i>
+                    <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.7" class="flex-1">
+                </div>
+            </div>
+        </div>
+
+        <!-- Playlist -->
+        <div class="player-side flex-1 border-t landscape:border-t-0 landscape:border-l border-dim p-6 flex flex-col min-h-0">
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-[10px] font-bold text-dim uppercase tracking-widest">Master Queue</span>
+                <span id="count" class="text-[10px] bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded-md">0</span>
+            </div>
+            <div id="playlist" class="playlist-container space-y-1">
+                <p class="text-[11px] text-dim italic text-center py-4 opacity-50">Import library to start</p>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" webkitdirectory directory multiple class="hidden">
+
+    <script>
+        const audio = new Audio();
+        audio.crossOrigin = "anonymous";
+        
+        let playlist = [];
+        let shuffledIndices = [];
+        let currentShufflePos = -1;
+        let currentIndex = -1;
+        let isShuffle = false;
+        let isRepeat = false;
+        let isDarkMode = true;
+        let playPromise = null;
+        let importMode = 'replace';
+
+        let audioCtx, source, filters = [];
+        const bands = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000];
+        const presets = {
+            flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            bass: [8, 6, 4, 2, 0, 0, 0, 0, 0, 0],
+            electronic: [5, 4, 1, 0, -2, 2, 1, 4, 5, 5],
+            vocal: [-3, -2, 0, 3, 5, 5, 3, 0, -2, -3],
+            balanced: [2, 1, 0, 0, 0, 0, 1, 2, 1, 0]
+        };
+
+        const playBtn = document.getElementById('playBtn');
+        const playIcon = document.getElementById('playIcon');
+        const artContainer = document.getElementById('artContainer');
+        const progressBar = document.getElementById('progressBar');
+        const playlistEl = document.getElementById('playlist');
+        const trackName = document.getElementById('trackName');
+        const trackArtist = document.getElementById('trackArtist');
+        const fileInput = document.getElementById('fileInput');
+        const eqOverlay = document.getElementById('eqOverlay');
+        const importOverlay = document.getElementById('importOverlay');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const repeatBtn = document.getElementById('repeatBtn');
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+
+        function initAudioEngine() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            source = audioCtx.createMediaElementSource(audio);
+            filters = bands.map(freq => {
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'peaking';
+                filter.frequency.value = freq;
+                filter.Q.value = 1;
+                filter.gain.value = 0;
+                return filter;
+            });
+            source.connect(filters[0]);
+            for (let i = 0; i < filters.length - 1; i++) filters[i].connect(filters[i+1]);
+            filters[filters.length - 1].connect(audioCtx.destination);
+        }
+
+        themeToggle.onclick = () => {
+            isDarkMode = !isDarkMode;
+            document.body.classList.toggle('light-mode', !isDarkMode);
+            themeIcon.className = isDarkMode ? 'fas fa-moon text-indigo-400 text-xs' : 'fas fa-sun text-amber-500 text-xs';
+        };
+
+        function applyPreset(name) {
+            const gains = presets[name];
+            if (!filters.length) return;
+            filters.forEach((f, i) => f.gain.setTargetAtTime(gains[i], audioCtx.currentTime, 0.1));
+            document.getElementById('currentEqLabel').innerText = name.charAt(0).toUpperCase() + name.slice(1);
+        }
+
+        function closeOverlay(id) { document.getElementById(id).style.display = 'none'; }
+        document.getElementById('openEq').onclick = () => eqOverlay.style.display = 'flex';
+        document.getElementById('openImport').onclick = () => importOverlay.style.display = 'flex';
+
+        document.querySelectorAll('.eq-preset-btn').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('.eq-preset-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                initAudioEngine();
+                applyPreset(btn.dataset.preset);
+                setTimeout(() => closeOverlay('eqOverlay'), 200);
+            };
+        });
+
+        function setImportMode(mode) {
+            importMode = mode;
+            document.getElementById('modeReplace').classList.toggle('active', mode === 'replace');
+            document.getElementById('modeAppend').classList.toggle('active', mode === 'append');
+            document.getElementById('modeDesc').innerText = mode === 'replace' 
+                ? "Selecting a new folder will clear your current playlist." 
+                : "New selections will be added to the end of your current list.";
+        }
+
+        document.getElementById('triggerFolder').onclick = () => {
+            if ('showDirectoryPicker' in window) handleDirectoryPicker();
+            else fileInput.click();
+        };
+
+        document.getElementById('clearLibrary').onclick = () => {
+            playlist = [];
+            shuffledIndices = [];
+            currentShufflePos = -1;
+            currentIndex = -1;
+            audio.src = "";
+            trackName.innerText = "No Track";
+            trackArtist.innerText = "Select music folder";
+            document.getElementById('count').innerText = "0";
+            playlistEl.innerHTML = '<p class="text-[11px] text-dim italic text-center py-4 opacity-50">Library cleared</p>';
+            closeOverlay('importOverlay');
+            updateUI(false);
+        };
+
+        fileInput.onchange = (e) => handleFiles(Array.from(e.target.files));
+
+        async function handleDirectoryPicker() {
+            try {
+                const handle = await window.showDirectoryPicker();
+                const files = [];
+                for await (const entry of handle.values()) {
+                    if (entry.kind === 'file') {
+                        const f = await entry.getFile();
+                        if (f.type.startsWith('audio/') || f.name.match(/\.(mp3|wav|ogg|m4a)$/i)) files.push(f);
+                    }
+                }
+                handleFiles(files);
+            } catch (err) {}
+        }
+
+        function handleFiles(files) {
+            if (files.length === 0) return;
+            
+            const newTracks = files.map(file => ({
+                name: file.name.replace(/\.[^/.]+$/, ""),
+                url: URL.createObjectURL(file)
+            })).sort((a,b) => a.name.localeCompare(b.name));
+
+            if (importMode === 'replace') {
+                playlist = newTracks;
+            } else {
+                playlist = [...playlist, ...newTracks];
+            }
+
+            document.getElementById('count').innerText = playlist.length;
+            renderPlaylist();
+            
+            // If nothing is playing, ready up the first track (non-shuffled view)
+            if (currentIndex === -1 && playlist.length > 0) {
+                currentIndex = 0;
+                loadTrack(0, false);
+            }
+            
+            closeOverlay('importOverlay');
+        }
+
+        function renderPlaylist() {
+            playlistEl.innerHTML = playlist.map((track, i) => `
+                <div class="track-item flex items-center gap-3 p-2.5 rounded-xl cursor-pointer transition-all hover:bg-dim ${i === currentIndex ? 'active font-bold' : ''}" onclick="loadTrack(${i}, true)">
+                    <span class="text-[10px] font-mono opacity-40 w-4">${i+1}</span>
+                    <span class="text-xs truncate">${track.name}</span>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * UPDATED SHUFFLE LOGIC
+         * Creates a random deck. If a track is already playing, it makes it the FIRST
+         * item in the deck to maintain continuity. If NOTHING is playing, it leaves
+         * the deck fully random so hitting play picks a random track.
+         */
+        function generateShuffleDeck() {
+            if (playlist.length === 0) return;
+            let deck = playlist.map((_, i) => i);
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            
+            // Critical fix: If we are already playing a track, keep it as the "start" of our deck
+            if (currentIndex !== -1 && !audio.paused) {
+                const currentInDeckPos = deck.indexOf(currentIndex);
+                if (currentInDeckPos !== -1) {
+                    [deck[0], deck[currentInDeckPos]] = [deck[currentInDeckPos], deck[0]];
+                }
+                currentShufflePos = 0;
+            } else {
+                // If paused or just starting, the whole deck is a surprise
+                currentShufflePos = 0;
+                currentIndex = deck[0]; 
+            }
+            shuffledIndices = deck;
+        }
+
+        async function loadTrack(index, shouldPlay = true) {
+            if (index < 0 || index >= playlist.length) return;
+            currentIndex = index;
+            
+            const track = playlist[index];
+            if (playPromise !== null) await playPromise.catch(() => {});
+            audio.src = track.url;
+            trackName.innerText = track.name;
+            trackArtist.innerText = "Local Library";
+            renderPlaylist();
+            
+            const activeItem = playlistEl.children[index];
+            if (activeItem) activeItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            
+            if (shouldPlay) safePlay();
+            else updateUI(false);
+        }
+
+        async function safePlay() {
+            try {
+                if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+                playPromise = audio.play();
+                if (playPromise !== undefined) {
+                    await playPromise;
+                    updateUI(true);
+                }
+            } catch (error) {
+                updateUI(false);
+            } finally {
+                playPromise = null;
+            }
+        }
+
+        function updateUI(playing) {
+            playIcon.className = playing ? 'fas fa-pause text-white' : 'fas fa-play text-white ml-1';
+            if (playing) artContainer.classList.add('rotating');
+            else artContainer.classList.remove('rotating');
+            updateModeVisuals();
+        }
+
+        function updateModeVisuals() {
+            shuffleBtn.style.color = isShuffle ? '#818cf8' : 'var(--text-dim)';
+            repeatBtn.style.color = isRepeat ? '#818cf8' : 'var(--text-dim)';
+        }
+
+        playBtn.onclick = () => {
+            if (playlist.length === 0) return;
+            initAudioEngine();
+            if (audio.paused) {
+                // If shuffle is on and we were at "track 1" by default but haven't played yet,
+                // generate a deck and load the first (random) track.
+                if (isShuffle && (currentIndex === 0 || currentIndex === -1) && audio.currentTime === 0) {
+                   generateShuffleDeck();
+                   loadTrack(shuffledIndices[0], true);
+                } else {
+                    safePlay();
+                }
+            } else { 
+                audio.pause(); 
+                updateUI(false); 
+            }
+        };
+
+        document.getElementById('forward10').onclick = () => audio.currentTime = Math.min(audio.duration, audio.currentTime + 10);
+        document.getElementById('back10').onclick = () => audio.currentTime = Math.max(0, audio.currentTime - 10);
+
+        function handleNext() {
+            if (playlist.length === 0) return;
+            if (isShuffle) {
+                currentShufflePos++;
+                if (currentShufflePos >= shuffledIndices.length) {
+                    generateShuffleDeck();
+                    currentShufflePos = 0;
+                }
+                loadTrack(shuffledIndices[currentShufflePos], true);
+            } else {
+                let nextIdx = currentIndex + 1;
+                if (nextIdx >= playlist.length) nextIdx = 0;
+                loadTrack(nextIdx, true);
+            }
+        }
+
+        function handlePrev() {
+            if (playlist.length === 0) return;
+            if (isShuffle) {
+                currentShufflePos--;
+                if (currentShufflePos < 0) currentShufflePos = shuffledIndices.length - 1;
+                loadTrack(shuffledIndices[currentShufflePos], true);
+            } else {
+                let prevIdx = currentIndex - 1;
+                if (prevIdx < 0) prevIdx = playlist.length - 1;
+                loadTrack(prevIdx, true);
+            }
+        }
+
+        document.getElementById('nextBtn').onclick = handleNext;
+        document.getElementById('prevBtn').onclick = handlePrev;
+        
+        shuffleBtn.onclick = () => {
+            isShuffle = !isShuffle;
+            if (isShuffle) {
+                generateShuffleDeck();
+                // If we are currently paused and just toggled shuffle,
+                // load the new random "start" track immediately.
+                if (audio.paused && playlist.length > 0) {
+                    loadTrack(shuffledIndices[0], false);
+                }
+            }
+            updateModeVisuals();
+        };
+
+        repeatBtn.onclick = () => {
+            isRepeat = !isRepeat;
+            updateModeVisuals();
+        };
+
+        audio.ontimeupdate = () => {
+            const prog = (audio.currentTime / audio.duration) * 100 || 0;
+            progressBar.value = prog;
+            document.getElementById('currentTime').innerText = formatTime(audio.currentTime);
+            document.getElementById('duration').innerText = formatTime(audio.duration || 0);
+        };
+
+        progressBar.oninput = () => audio.currentTime = (progressBar.value / 100) * audio.duration;
+        document.getElementById('volumeSlider').oninput = (e) => audio.volume = e.target.value;
+
+        audio.onended = () => {
+            if (isRepeat) {
+                audio.currentTime = 0;
+                safePlay();
+            } else handleNext();
+        };
+
+        function formatTime(s) {
+            if (isNaN(s)) return "0:00";
+            const m = Math.floor(s/60);
+            const sec = Math.floor(s%60);
+            return `${m}:${sec < 10 ? '0' : ''}${sec}`;
+        }
+    </script>
+</body>
+</html>
